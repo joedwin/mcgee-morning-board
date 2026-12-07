@@ -177,6 +177,25 @@ class BuildSchedule(unittest.TestCase):
         self.assertEqual(self.doc['stations']['NBRK'][0], 'North Berkeley')
         self.assertEqual(self.doc['stations']['12TH'][0], '12th St Oakland')
 
+    def test_evening_stop_a_corner_farther(self):
+        moved, out = os.path.join(self.tmp, 'moved.zip'), os.path.join(self.tmp, 'moved.json')
+        with zipfile.ZipFile(os.path.join(self.tmp, 'act.zip')) as zi, zipfile.ZipFile(moved, 'w') as zo:
+            for n in zi.namelist():
+                data = zi.read(n)
+                if n.endswith('stops.txt'):     # the evening J now ends a block west, about 250 m from the usual stop
+                    data = data.replace(b'1600,55997,Sacramento St & University Av,37.87012,-122.28216',
+                                        b'1600,51573,University Av & Acton St,37.8702,-122.2849')
+                zo.writestr(n, data)
+        p = subprocess.run([sys.executable, SCRIPT, '--actransit', moved, '--out', out, '--today', '2026-09-24', '--days', '3'],
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        with open(out) as f:
+            doc = json.load(f)
+        j = [t for t in doc['sets'][doc['days']['2026-09-24']]['bus']['pm'] if t['line'] == 'J'][0]
+        self.assertEqual((j['dep'], j['stops'][j['di']][0]), (1005, '51573'))
+        self.assertEqual(doc['stops']['51573'][0], 'University Av & Acton St')
+        self.assertIn('::notice::Matched by position, 248 m', p.stderr)
+
     def test_missing_feed_leaves_bus_unknown(self):
         out = os.path.join(self.tmp, 'bart-only.json')
         p = subprocess.run([sys.executable, SCRIPT, '--bart', os.path.join(self.tmp, 'bart.zip'), '--out', out,

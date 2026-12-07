@@ -156,7 +156,7 @@ def build_bus(feed, days):
         if hit is not None:
             return hit
         near = [(meters(pos(seq[i][1]), where), i) for i in rng]
-        near = [x for x in near if x[0] < 200]
+        near = [x for x in near if x[0] < 400]                # a stop moved to the next corner still counts
         return min(near)[1] if near else None
 
     legs = defaultdict(list)                            # (dir, service_id) -> trips
@@ -176,7 +176,8 @@ def build_bus(feed, days):
                 continue
             for end, idx in (('board', b), ('exit', e)):
                 if cfg[end][0] not in ('TC', code(seq[idx][1])):
-                    fallbacks[f'{line} {d} {end}: {cfg[end][0]} -> {code(seq[idx][1])} {stops[seq[idx][1]].get("stop_name")}'] += 1
+                    far = round(meters(pos(seq[idx][1]), cfg[end][1]))
+                    fallbacks[(f'{line} {d} {end}: {cfg[end][0]} -> {code(seq[idx][1])} {stops[seq[idx][1]].get("stop_name")}', far)] += 1
             bay = re.search(r'bay\s*(\d+)', stops[seq[b][1]].get('stop_name', ''), re.I) if d == 'pm' else None
             legs[(d, service)].append({
                 'line': line, 'dep': dep, 'arr': arr, 'code': code(seq[b][1]),
@@ -184,8 +185,10 @@ def build_bus(feed, days):
                 'stops': [[code(x[1]), x[3] // 60, x[4]] for x in seq], 'bi': b, 'di': e,
             })
             used.update(x[1] for x in seq)
-    for k, n in sorted(fallbacks.items()):
-        log(f'  matched by position ({n} trips): {k}')
+    for (k, far), n in sorted(fallbacks.items()):
+        log(f'  matched by position ({n} trips): {k}, {far} m away')
+        if far > 150:
+            print(f'::notice::Matched by position, {far} m from the usual stop ({n} trips): {k}', file=sys.stderr)
     # Where each line's trips start and end, and a notice on the run for any line and direction that matched nothing
     hm = lambda m: f'{m // 60}:{m % 60:02d}'
     ends = defaultdict(list)

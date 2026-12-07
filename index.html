@@ -891,14 +891,23 @@
   const schedDay = (key) => (SCHED && SCHED.sets[SCHED.days[key]]) || null;
   // true or false: whether J, FS or G run that day in that direction; null: the generated timetable doesn't say
   const busRuns = (key, dir) => { const d = schedDay(key); return d && d.bus && d.bus[dir] ? d.bus[dir].length > 0 : null; };
+  // When the feed puts a trip's home-end stop somewhere other than the usual corner, name the real stop and add the
+  // extra walk (straight line at 80 m a minute) to the door-to-desk math
+  function homeEnd(t, dir) {
+    const g = t.stops && t.stops[dir === 'am' ? t.bi : t.di], want = dir === 'am' ? HOME_STOP[t.line].am : TC_STOP[t.line].pm;
+    const s = g && g[0] !== want && SCHED && SCHED.stops && SCHED.stops[g[0]];
+    if (!s || s[1] == null) return null;
+    return { name: prettyStop(s[0]), walk: WALK.home[t.line] + Math.round(kmBetween([s[1], s[2]], STOP_LL[t.line]) * 1000 / 80) };
+  }
   function busRows(list, dir, day) {
     return list.map(t => {
       const tp = {}, tpf = {};
       for (const [code, min, flag] of t.stops) if (tp[code] == null) { tp[code] = min; tpf[code] = flag; }
       const base = { key: t.line + '-' + t.dep, dep: t.dep, arr: t.arr, line: t.line, stpid: t.code, tp, tpf, gstops: t.stops, bi: t.bi, di: t.di, day };
+      const he = homeEnd(t, dir), moved = he ? { walk: he.walk } : {};
       return dir === 'am'
-        ? { ...base, ...LEG.am[t.line], approx: !!t.ab, arrLbl: 'Salesforce TC' }
-        : { ...base, stop: 'Salesforce TC' + (t.bay ? ' · Bay ' + t.bay : ''), dist: '', approx: !!t.ae, arrLbl: LEG.pm[t.line].arrLbl };
+        ? { ...base, ...LEG.am[t.line], ...moved, ...(he ? { stop: he.name } : {}), approx: !!t.ab, arrLbl: 'Salesforce TC' }
+        : { ...base, ...moved, stop: 'Salesforce TC' + (t.bay ? ' · Bay ' + t.bay : ''), dist: '', approx: !!t.ae, arrLbl: he ? he.name : LEG.pm[t.line].arrLbl };
     });
   }
   function bartRows(list, dir, day) {
@@ -1395,7 +1404,8 @@
     const span = rows.map(r => {
       const lv = nowMin == null ? null : r.line === 'BART' ? live.bart[r.key] : live.act[r.key];
       const dep = lv ? nowMin + lv.min : r.dep, arr = dep + r.arr - r.dep;
-      return pm ? [dep - WALK.desk[r.line], arr + WALK.home[r.line]] : [dep - WALK.home[r.line], arr + WALK.desk[r.line]];
+      const home = r.walk != null ? r.walk : WALK.home[r.line];
+      return pm ? [dep - WALK.desk[r.line], arr + home] : [dep - home, arr + WALK.desk[r.line]];
     });
     const out = new Map();
     span.forEach(([go, there], i) => {
@@ -1899,7 +1909,7 @@
                        : `<span class="sched">${(bart ? live.bartAt : live.actAt) ? 'Scheduled' : 'Schedule only'}</span>`;
     const head = `
       <div class="trip-head"><span class="line ${line}">${line}</span>
-        <div class="trip-title"><div class="trip-route">${esc(from)} <span class="arrow">→</span> ${esc(to)}</div><div class="trip-sub">${esc(sub)} · ${ride} min ride · ${ride + WALK.home[line] + WALK.desk[line]} min ${m.pm ? 'desk to door' : 'door to desk'}</div></div></div>
+        <div class="trip-title"><div class="trip-route">${esc(from)} <span class="arrow">→</span> ${esc(to)}</div><div class="trip-sub">${esc(sub)} · ${ride} min ride · ${ride + (row.walk != null ? row.walk : WALK.home[line]) + WALK.desk[line]} min ${m.pm ? 'desk to door' : 'door to desk'}</div></div></div>
       <div class="trip-times">
         <div><span class="k">Departs</span><span class="v">${row.approx && !m.pm ? '<span class="approx">~</span>' : ''}${d.t}<small>${d.ampm}</small></span>${depLive}</div>
         <div><span class="k">Arrives</span><span class="v">${row.approx && m.pm ? '<span class="approx">~</span>' : ''}${a.t}<small>${a.ampm}</small></span><span class="sched">${esc(row.arrLbl)}</span></div>
