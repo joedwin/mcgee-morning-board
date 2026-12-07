@@ -1,6 +1,6 @@
 # McGee Morning Board
 
-A one-page weekday departure board for getting between North Berkeley and Salesforce Tower: the transbay buses from the closest stop on each AC Transit line (J and FS both from Sacramento & University, G from San Pablo & Cedar), plus the useful BART trains. Morning and evening tabs, Bus-only or Bus + BART. Mornings leave out bus trips longer than 37 minutes.
+A one-page weekday departure board for getting between North Berkeley and Salesforce Tower: the transbay buses from the closest stop on each AC Transit line (J and FS both from Sacramento & University, G from San Pablo & Cedar), plus the useful BART trains. Morning and evening tabs, Bus-only or Bus + BART. Every trip in the window is listed with its ride time; a trip that another one beats door to desk (leaving later and arriving sooner) is faded, with the trip that beats it named.
 
 Ten looks, switchable from the picker: Classic, Split-flap, Map (schematic), Sky (follows the real Berkeley sky), Type, Real map (OpenStreetMap with true route geometry), Strips, Radar, River (timeline), Bay (silhouette). The map-style looks draw vehicles live along the routes.
 
@@ -21,7 +21,7 @@ If the timetable file is missing or doesn't cover a day, the page falls back to 
 2. **GitHub secrets.** In this repo, go to *Settings → Secrets and variables → Actions* and add `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and `ACT_TOKEN`, your AC Transit key from https://api.actransit.org/transit/Account/Register.
 3. **Run.** Under *Actions*, run *Deploy the live-data Worker* and *Refresh timetables*. The first writes `config.json` with the Worker's address, and the page picks it up on its next load.
 
-Without those steps the timetable job still runs every night and builds BART's timetable from its public feed. Bus times stay on the built-in ones until `ACT_TOKEN` is added, because AC Transit only hands out its timetable file to key holders.
+Without those steps the timetable job still runs every night: BART from its public feed, and AC Transit from the copy the Mobility Database keeps of AC Transit's feed (published under CC BY 3.0), as long as that copy runs past today and has the J, FS and G at your stops. With `ACT_TOKEN`, the job asks AC Transit's own API first. If neither works, bus times stay on the built-in ones, which are incomplete: they have only the 5:50 J.
 
 ## Details
 

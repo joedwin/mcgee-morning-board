@@ -128,7 +128,7 @@ class BuildSchedule(unittest.TestCase):
         am = self.day('2026-09-24')['bus']['am']
         got = [(t['line'], t['dep'], t['arr']) for t in am]
         self.assertIn(('J', 350, 384), got)
-        self.assertIn(('J', 427, 470), got)           # slower trips are kept; the page applies its own cutoff
+        self.assertIn(('J', 427, 470), got)           # slower trips are kept; the page fades the ones another trip beats
         self.assertNotIn('51B', [t['line'] for t in am])
         fs = [t for t in am if t['line'] == 'FS']
         self.assertEqual([t['dep'] for t in fs], [383, 485])   # University & Sacramento, interpolated between timepoints

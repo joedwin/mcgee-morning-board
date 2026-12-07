@@ -244,7 +244,7 @@
   .board { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; }
   .board-head, .row {
     display: grid;
-    grid-template-columns: 112px 52px 1fr 130px;
+    grid-template-columns: 112px 52px 1fr 164px;
     gap: 14px;
     align-items: center;
     padding: 0 16px;
@@ -267,6 +267,9 @@
   .row[data-key]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .row.empty { display: block; color: var(--muted); }
   .row.next { background: var(--next-bg); border-left-color: var(--next-rule); }
+  .row.beaten { opacity: 0.5; }
+  .row.beaten:hover, .row.beaten:focus-visible { opacity: 1; }
+  .stop .meta .beat { color: var(--ink); font-weight: 600; }
   .row.gone { opacity: 0.42; }
   .row.gone .depart .time { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--gone); }
 
@@ -295,8 +298,8 @@
   .arrive { text-align: right; font-variant-numeric: tabular-nums; }
   .arrive .t { font-family: var(--font-digits); font-size: 24px; font-weight: 600; line-height: 1; }
   .arrive .lbl { display: block; font-size: 11px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin-top: 3px; white-space: nowrap; }
-  .ride { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; }
-  .ride b { color: var(--ink); font-weight: 600; font-size: 16px; }
+  .arrive .ride { margin-left: 8px; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .arrive .ride b { color: var(--ink); font-weight: 600; font-size: 15px; }
 
   .hint { margin: -10px 0 0; font-size: 12px; color: var(--muted); text-align: center; }
   .stamp { margin: -6px 0 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
@@ -637,6 +640,7 @@
     .arrive { grid-column: 3; grid-row: 2; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; justify-self: start; text-align: left; }
     .arrive .t { font-size: 20px; }
     .arrive .lbl { margin: 0; white-space: normal; }
+    .arrive .ride { margin: 0; }
     .notes { grid-template-columns: 1fr; }
     /* SVG heroes scale down ~2x on a phone: bump their type so it stays legible */
     .hero-map { overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -792,7 +796,8 @@
     <div>
       <h2>About these times</h2>
       <p>Evening trips leave the Salesforce Transit Center (J from Bay 35, FS from Bay 10, G from Bay 12) and BART from Montgomery St. Arrival is the closest stop to home (the FS drops you at University &amp; Sacramento eastbound, stop 56667); ~ marks stops that aren't timepoints, where the time is an estimate.</p>
-      <p>J, FS and G are express lines with no local riders and no weekend or holiday service. Mornings leave out bus trips longer than 37 minutes. Distances are straight-line from home.</p>
+      <p>J, FS and G are express lines with no local riders and no weekend or holiday service. Distances are straight-line from home.</p>
+      <p>A faded trip is beaten door to desk: another one on the board leaves home at the same time or later and gets you to your desk at the same time or sooner. The board counts the walk to each stop (J and FS 8 minutes, G 11, BART 7) and from the Transit Center (3) or Montgomery (5) to the tower, and the same walks the other way in the evening. Bus only compares buses with buses.</p>
       <p>Times come from AC Transit's and BART's official timetable feeds, rebuilt every night, so schedule changes and holidays show up on their own. For any day the feeds don't cover, the board falls back to times typed from the printed <a href="https://www.actransit.org/sites/default/files/timetable_files/J-2023_12_03.pdf">J</a>, <a href="https://www.actransit.org/bus-lines-schedules/fs">FS</a> and <a href="https://www.actransit.org/sites/default/files/timetable_files/G-2026_02_01.pdf">G</a> timetables and a regular BART pattern.</p>
     </div>
   </div>
@@ -870,7 +875,11 @@
 
   // ---------- Generated timetable: data/schedule.json, rebuilt nightly from AC Transit's and BART's feeds ----------
   let SCHED = null;
-  const MAX_RIDE_AM = 37;                              // mornings leave out bus trips slower than this
+  // Departures the board lists, by direction. At the end of each window the board turns to the next day's plan.
+  const WIN = { am: [5 * 60, 10 * 60], pm: [15 * 60, 20 * 60] };
+  // Door to desk: minutes between home and each boarding stop, and between each arrival point and the desk.
+  // Evenings run the same walks the other way.
+  const WALK = { home: { J: 8, FS: 8, G: 11, BART: 7 }, desk: { J: 3, FS: 3, G: 3, BART: 5 } };
   const LEG = {
     am: { J: { stop: 'Sacramento & University', dist: '0.5 mi', lead: 8 }, FS: { stop: 'University & Sacramento', dist: '0.5 mi', lead: 8 },
           G: { stop: 'San Pablo & Cedar', dist: '0.9 mi', lead: 11 } },
@@ -882,9 +891,8 @@
   const schedDay = (key) => (SCHED && SCHED.sets[SCHED.days[key]]) || null;
   // true or false: whether J, FS or G run that day in that direction; null: the generated timetable doesn't say
   const busRuns = (key, dir) => { const d = schedDay(key); return d && d.bus && d.bus[dir] ? d.bus[dir].length > 0 : null; };
-  const inWindow = (t, dir) => dir === 'pm' || t.arr - t.dep <= MAX_RIDE_AM;
   function busRows(list, dir, day) {
-    return list.filter(t => inWindow(t, dir)).map(t => {
+    return list.map(t => {
       const tp = {}, tpf = {};
       for (const [code, min, flag] of t.stops) if (tp[code] == null) { tp[code] = min; tpf[code] = flag; }
       const base = { key: t.line + '-' + t.dep, dep: t.dep, arr: t.arr, line: t.line, stpid: t.code, tp, tpf, gstops: t.stops, bi: t.bi, di: t.di, day };
@@ -926,7 +934,7 @@
   }
   function firstBusAfter(dir, now) {
     const p = planFor(dir, now, 24 * 60), d = p && schedDay(p.key);
-    const t = d && d.bus && (d.bus[dir] || []).find(x => inWindow(x, dir));
+    const t = d && d.bus && (d.bus[dir] || [])[0];
     if (!t) return '';
     const when = dateKey(p.date) === dateKey(addDays(now, 1)) ? 'Tomorrow' : dayName(p.date);
     return `${when}'s first bus is the ${fmt(t.dep).t} ${t.line}.`;
@@ -1381,6 +1389,26 @@
   }
   let flipOnce = true;
 
+  // A trip is beaten when another listed one leaves at the same time or later and gets you there at the same time
+  // or sooner, door to desk (desk to door in the evening). Live departures count where the feeds have them.
+  function beatenBy(rows, pm, nowMin) {
+    const span = rows.map(r => {
+      const lv = nowMin == null ? null : r.line === 'BART' ? live.bart[r.key] : live.act[r.key];
+      const dep = lv ? nowMin + lv.min : r.dep, arr = dep + r.arr - r.dep;
+      return pm ? [dep - WALK.desk[r.line], arr + WALK.home[r.line]] : [dep - WALK.home[r.line], arr + WALK.desk[r.line]];
+    });
+    const out = new Map();
+    span.forEach(([go, there], i) => {
+      let best = -1;
+      span.forEach(([g, t], j) => {
+        if (g < go || t > there || (g === go && t === there)) return;
+        if (best < 0 || g > span[best][0] || (g === span[best][0] && t < span[best][1])) best = j;
+      });
+      if (best >= 0) out.set(rows[i].key, rows[best]);
+    });
+    return out;
+  }
+
   function render() {
     const now = new Date();
     const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -1414,10 +1442,13 @@
     banner.textContent = bannerText;
     banner.classList.toggle('show', !!bannerText);
 
+    // Every trip in the window: the whole morning (or evening) when planning, everything still ahead when live
     const showBart = document.documentElement.dataset.mode !== 'bus';
-    const upcomingBart = !showBart ? [] : planning ? BART_SET.slice(0, 4) : BART_SET.filter(r => r.dep >= nowMin).slice(0, 4);
-    const upcomingBus = planning ? BUS_SET : BUS_SET.filter(r => r.dep >= nowMin);
-    const rows = [...upcomingBus, ...upcomingBart].sort((a, b) => a.dep - b.dep);
+    const [w0, w1] = WIN[dir];
+    const from = planning ? BUS_SET.reduce((m, r) => Math.min(m, r.dep), w0) : nowMin;
+    const listed = (r) => r.dep >= from && r.dep < w1;
+    const rows = [...BUS_SET.filter(listed), ...(showBart ? BART_SET.filter(listed) : [])].sort((a, b) => a.dep - b.dep);
+    const beaten = beatenBy(rows, pm, planning ? null : nowMin);
 
     const rowsEl = document.getElementById('rows');
     rowsEl.classList.toggle('flip', flipOnce);
@@ -1428,15 +1459,17 @@
       const liveMark = lv ? `<span class="livemin${lv.late ? ' late' : ''}">${lv.min <= 0 ? 'Leaving now' : 'Live · ' + lv.min + ' min'}${lv.late ? ' · late' : ''}</span>` : '';
       const metaBits = tr.dist ? [`<b>${tr.dist}</b>`] : [];
       if (tr.sub) metaBits.push(esc(tr.sub));
+      const by = beaten.get(tr.key);
+      if (by) metaBits.push(`<span class="beat">Beaten by ${fmt(by.dep).t} ${by.line}</span>`);
       return `
-        <div class="row" role="button" tabindex="0" data-key="${esc(tr.key)}" aria-haspopup="dialog" title="Route, stops and live position">
+        <div class="row${by ? ' beaten' : ''}" role="button" tabindex="0" data-key="${esc(tr.key)}" aria-haspopup="dialog" title="Route, stops and live position">
           <div class="depart"><span class="time">${tr.approx ? '<span class="approx">~</span>' : ''}${chars(d.t, ri)}<span class="ampm">${d.ampm}</span></span>${liveMark}</div>
           <div><span class="line ${tr.line}">${tr.line}</span></div>
           <div class="stop">
             <span class="name">${esc(tr.stop)}</span>
             <span class="meta">${metaBits.join(' · ')}</span>
           </div>
-          <div class="arrive"><span class="t">${a.t}</span><span class="lbl">${esc(tr.arrLbl)}</span></div>
+          <div class="arrive"><span class="t">${a.t}</span><span class="ride"><b>${tr.arr - tr.dep}</b> min ride</span><span class="lbl">${esc(tr.arrLbl)}</span></div>
         </div>`;
     }).join('') || `<div class="row empty">${pm ? "No more express trips tonight. The F runs late from the Transit Center." : 'No more express trips this morning. ' + (firstBusAfter('am', now) || "Tomorrow's first bus is the 5:50 J.")}</div>`;
 
@@ -1866,7 +1899,7 @@
                        : `<span class="sched">${(bart ? live.bartAt : live.actAt) ? 'Scheduled' : 'Schedule only'}</span>`;
     const head = `
       <div class="trip-head"><span class="line ${line}">${line}</span>
-        <div class="trip-title"><div class="trip-route">${esc(from)} <span class="arrow">→</span> ${esc(to)}</div><div class="trip-sub">${esc(sub)} · ${ride} min ride</div></div></div>
+        <div class="trip-title"><div class="trip-route">${esc(from)} <span class="arrow">→</span> ${esc(to)}</div><div class="trip-sub">${esc(sub)} · ${ride} min ride · ${ride + WALK.home[line] + WALK.desk[line]} min ${m.pm ? 'desk to door' : 'door to desk'}</div></div></div>
       <div class="trip-times">
         <div><span class="k">Departs</span><span class="v">${row.approx && !m.pm ? '<span class="approx">~</span>' : ''}${d.t}<small>${d.ampm}</small></span>${depLive}</div>
         <div><span class="k">Arrives</span><span class="v">${row.approx && m.pm ? '<span class="approx">~</span>' : ''}${a.t}<small>${a.ampm}</small></span><span class="sched">${esc(row.arrLbl)}</span></div>
