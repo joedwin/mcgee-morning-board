@@ -186,6 +186,22 @@ def build_bus(feed, days):
             used.update(x[1] for x in seq)
     for k, n in sorted(fallbacks.items()):
         log(f'  matched by position ({n} trips): {k}')
+    # Where each line's trips start and end, and a notice on the run for any line and direction that matched nothing
+    hm = lambda m: f'{m // 60}:{m % 60:02d}'
+    ends = defaultdict(list)
+    for tid, (line, _) in trips.items():
+        if seqs.get(tid):
+            seq = seqs[tid]
+            ends[(line, stops[seq[0][1]].get('stop_name', '?'), stops[seq[-1][1]].get('stop_name', '?'))].append(seq[0][3] // 60)
+    shape = lambda line: '; '.join(f'{a} > {b} x{len(t)} ({hm(min(t))}-{hm(max(t))})'
+                                   for (ln, a, b), t in sorted(ends.items(), key=lambda kv: min(kv[1])) if ln == line)
+    matched = {(d, t['line']) for (d, _), ts in legs.items() for t in ts}
+    for line in ('J', 'FS', 'G'):
+        log(f'  {line} trips: {shape(line) or "none"}')
+        for d in ('am', 'pm'):
+            if (d, line) not in matched:
+                print(f'::notice::No {line} {"morning" if d == "am" else "evening"} trips between your stop and the Transit Center. '
+                      f'The feed\'s {line} trips: {shape(line) or "none"}', file=sys.stderr)
 
     cal, out = Calendar(feed), {}
     for day in days:

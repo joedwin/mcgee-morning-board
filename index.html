@@ -775,11 +775,11 @@
       <div>Departs</div>
       <div>Line</div>
       <div>Stop</div>
-      <div class="r">Arrives</div>
+      <div class="r">Arrives ↓</div>
     </div>
     <div id="rows"></div>
   </div>
-  <p class="hint">Tap a departure for its route, stops and live position.</p>
+  <p class="hint">Sorted by arrival. Tap a trip for its route, stops and live position.</p>
 
   <details class="live-settings" id="liveSettings">
     <summary>About</summary>
@@ -1442,12 +1442,12 @@
     banner.textContent = bannerText;
     banner.classList.toggle('show', !!bannerText);
 
-    // Every trip in the window: the whole morning (or evening) when planning, everything still ahead when live
+    // Every trip in the window, in order of arrival: the whole morning (or evening) when planning, everything still ahead when live
     const showBart = document.documentElement.dataset.mode !== 'bus';
     const [w0, w1] = WIN[dir];
     const from = planning ? BUS_SET.reduce((m, r) => Math.min(m, r.dep), w0) : nowMin;
     const listed = (r) => r.dep >= from && r.dep < w1;
-    const rows = [...BUS_SET.filter(listed), ...(showBart ? BART_SET.filter(listed) : [])].sort((a, b) => a.dep - b.dep);
+    const rows = [...BUS_SET.filter(listed), ...(showBart ? BART_SET.filter(listed) : [])].sort((a, b) => a.arr - b.arr || b.dep - a.dep);
     const beaten = beatenBy(rows, pm, planning ? null : nowMin);
 
     const rowsEl = document.getElementById('rows');
@@ -1476,7 +1476,7 @@
     // Map markers: the next departure per line, blinking when live
     const stopsXY = { BART: [150, 55], J: [150, 120], FS: [150, 185], G: [150, 250] };
     const nextPer = {};
-    for (const r of rows) { if (!planning && r.dep < nowMin) continue; if (!nextPer[r.line]) nextPer[r.line] = r; }
+    for (const r of rows) { if (!planning && r.dep < nowMin) continue; if (!nextPer[r.line] || r.dep < nextPer[r.line].dep) nextPer[r.line] = r; }
     document.getElementById('mapMarkers').innerHTML = Object.entries(stopsXY).map(([ln, [x, y]]) => {
       const r = nextPer[ln]; if (!r) return '';
       const lv = ln === 'BART' ? live.bart[r.key] : live.act[r.key];
