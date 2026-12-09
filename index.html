@@ -279,6 +279,9 @@
   .depart .ch { display: inline-block; }
   .depart .livemin { display: block; font-family: var(--font-body); font-size: 12px; font-weight: 600; color: var(--live); margin-top: 4px; letter-spacing: 0.02em; }
   .depart .livemin.late { color: var(--amber); }
+  .depart .livemin { white-space: normal; }
+  .depart .livemin + .livemin { margin-top: 2px; }
+  .depart .livemin.exp { color: var(--muted); }
 
   .line {
     display: inline-grid; place-items: center;
@@ -297,6 +300,7 @@
 
   .arrive { text-align: right; font-variant-numeric: tabular-nums; }
   .arrive .t { font-family: var(--font-digits); font-size: 24px; font-weight: 600; line-height: 1; }
+  .arrive .t.late { color: var(--amber); }
   .arrive .lbl { display: block; font-size: 11px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin-top: 3px; white-space: nowrap; }
   .arrive .ride { margin-left: 8px; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; white-space: nowrap; }
   .arrive .ride b { color: var(--ink); font-weight: 600; font-size: 15px; }
@@ -555,9 +559,12 @@
   .trip-times .k { display: block; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .trip-times .v { display: block; font-family: var(--font-digits); font-size: 32px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; margin-top: 3px; white-space: nowrap; }
   .trip-times .v small { font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 3px; }
+  .trip-times .v.late { color: var(--amber); }
   .trip-times .v .approx { font-size: 17px; color: var(--muted); vertical-align: top; }
   .trip-times .live { display: block; font-size: 12px; font-weight: 600; color: var(--live); margin-top: 5px; }
   .trip-times .live.late { color: var(--amber); }
+  .trip-times .live + .live { margin-top: 2px; }
+  .trip-times .live.exp { color: var(--muted); }
   .trip-times .sched { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; }
   .rt { position: relative; list-style: none; margin: 12px 0 0; padding: 34px 0 6px; --rail: var(--ink); }
   .rt.J { --rail: var(--line-j); } .rt.FS { --rail: var(--line-fs); } .rt.G { --rail: var(--line-g); } .rt.BART { --rail: var(--line-bart); }
@@ -570,15 +577,15 @@
   .rt li.gap .nm { font-size: 12px; font-style: italic; color: var(--muted); justify-self: end; padding-right: 2px; }
   .rt .dot { position: relative; z-index: 1; width: 14px; height: 14px; margin-left: 8px; border-radius: 50%; background: var(--surface); border: 3px solid var(--rail); box-sizing: border-box; }
   .rt.BART .dot { border-radius: 4px; }
-  .rt li.board .dot, .rt li.dest .dot { width: 20px; height: 20px; margin-left: 5px; border-width: 5px; }
+  .rt li.boarding .dot, .rt li.dest .dot { width: 20px; height: 20px; margin-left: 5px; border-width: 5px; }
   .rt .nm { font-size: 15px; font-weight: 500; line-height: 1.25; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; }
-  .rt li.board .nm, .rt li.dest .nm { font-weight: 700; font-size: 16px; }
+  .rt li.boarding .nm, .rt li.dest .nm { font-weight: 700; font-size: 16px; }
   .rt li.off { opacity: .45; }
   .rt .tag { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-ink); background: var(--accent); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
   .rt .tag.xfer { background: var(--amber); color: #fff; }
   .rt .tm { font-family: var(--font-digits); font-size: 16px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 48px; text-align: right; }
   .rt .tm i { font-style: normal; font-size: 12px; margin-right: 1px; }
-  .rt li.board .tm, .rt li.dest .tm { color: var(--ink); font-size: 18px; font-weight: 700; }
+  .rt li.boarding .tm, .rt li.dest .tm { color: var(--ink); font-size: 18px; font-weight: 700; }
   .rt-veh { position: absolute; left: 4px; z-index: 2; display: flex; align-items: center; gap: 9px; transform: translateY(-50%); pointer-events: none; transition: top 1.6s cubic-bezier(.25,.8,.25,1); }
   .rt-veh .veh-dot { position: relative; width: 22px; height: 22px; border-radius: 50%; background: var(--rail); border: 3px solid var(--surface); box-shadow: 0 0 0 2px var(--rail); }
   .rt.BART .rt-veh .veh-dot { border-radius: 6px; }
@@ -803,6 +810,7 @@
   </div>
 
     <h2 class="sub-h">Live predictions</h2>
+    <p><b>Live</b> means the vehicle is on its way: a train BART is tracking, or a bus that has started your run. Before a bus starts its run, AC Transit's estimate shows as <b>Due in</b>, and the trip sheet says it isn't live yet. A trip running 3 or more minutes late shows how late, with the arrival it now expects.</p>
     <p>BART real-time departures come from BART's public API. Live bus times and positions need a free personal AC Transit key: <a href="https://api.actransit.org/transit/Account/Register">register at api.actransit.org</a>, then paste the key here or in any bus trip's sheet. It stays in this browser only.</p>
     <div class="field">
       <input type="text" id="actToken" placeholder="AC Transit API key" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="AC Transit API key">
@@ -1152,20 +1160,41 @@
   const sameId = (x, y) => x != null && y != null && x !== '' && String(x) === String(y);
 
   // ---------- Live feeds ----------
-  function attachLive(rows, estimates, store, tolerance) {
+  function attachLive(rows, estimates, store, tolerance, maxEarly) {
     const now = nowMinutes();
     for (const k in store) delete store[k];
     for (const e of estimates) {
       const predicted = now + e.min;
-      const target = e.sched != null ? e.sched : predicted;      // AC Transit sends the trip's scheduled time: match on that
+      const target = e.sched != null ? e.sched : predicted;      // the trip's scheduled time when the feed gives it: match on that
       let best = null, bestD = (e.sched != null ? 6 : tolerance) + 1;
       for (const r of rows) {
         if (e.type && r.type !== e.type) continue;
+        if (e.sched == null && maxEarly != null && r.dep - target > maxEarly) continue;   // a train doesn't leave well before its time
         const d = Math.abs(r.dep - target);
         if (d < bestD && !(store[r.key])) { best = r; bestD = d; }
       }
-      if (best) store[best.key] = { min: e.min, late: e.late || predicted - (e.sched != null ? e.sched : best.dep) >= 3, vid: e.vid, trip: e.trip, tripid: e.tripid };
+      if (best) store[best.key] = { min: e.min, late: e.late || predicted - (e.sched != null ? e.sched : best.dep) >= LATE, vid: e.vid, trip: e.trip, tripid: e.tripid };
     }
+  }
+  // A bus is tied to a run by AC Transit's trip id; the vehicle id alone could be a bus still finishing an earlier run
+  const onThisRun = (v, lv) => ((lv.trip && v.trip) || (lv.tripid && v.tripid)) ? (sameId(v.trip, lv.trip) || sameId(v.tripid, lv.tripid)) : sameId(v.vid, lv.vid);
+  // 'live' when we can see the vehicle doing this trip: any BART estimate, or a bus already on this run. Before its bus
+  // starts the run, AC Transit's time is an expectation, worked out from wherever that bus is now: 'expected'.
+  function liveKind(row, lv) {
+    if (!lv) return null;
+    if (row.line === 'BART') return 'live';
+    return (live.vehicles.actAll || []).some(v => v.line === row.line && onThisRun(v, lv)) ? 'live' : 'expected';
+  }
+  const LATE = 3;                                       // minutes behind schedule that count as late
+  const lateBy = (row, lv) => lv ? Math.max(0, nowMinutes() + lv.min - row.dep) : 0;
+  // The label under a departure: 'Live · 11 min' while we can see the vehicle, 'Due in 21 min' before a bus starts its
+  // run, and how late it's running on a line of its own, so it fits the narrow phone column
+  function liveHtml(row, lv, cls) {
+    if (!lv) return '';
+    const kind = liveKind(row, lv), late = lateBy(row, lv);
+    const main = kind === 'live' ? (lv.min <= 0 ? 'Leaving now' : 'Live · ' + lv.min + ' min') : (lv.min <= 0 ? 'Due now' : 'Due in ' + lv.min + ' min');
+    const behind = late >= LATE ? late + ' min late' : lv.late ? 'running late' : '';
+    return `<span class="${cls}${kind === 'expected' ? ' exp' : ''}">${main}</span>` + (behind ? `<span class="${cls} late">${behind}</span>` : '');
   }
   async function fetchBart() {
     try {
@@ -1173,23 +1202,25 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       const st = (data.root.station || [])[0] || {};
-      const ests = [];
+      const ests = [], nowM = nowMinutes();
       for (const etd of (st.etd || [])) {
         for (const est of (etd.estimate || [])) {
           const color = (est.color || '').toUpperCase();
           const min = est.minutes === 'Leaving' ? 0 : parseInt(est.minutes, 10);
           if (Number.isNaN(min)) continue;
-          const late = Number(est.delay) >= 180;
+          // BART gives each train's delay in seconds, so its scheduled time is now + minutes - delay: match on that
+          const delay = Math.round((Number(est.delay) || 0) / 60);
+          const e = { min, late: delay >= LATE, sched: delay > 0 ? nowM + min - delay : null };
           if (isEvening()) {
-            if (color === 'RED' && etd.abbreviation === 'RICH') ests.push({ type: 'direct', min, late });
-            else if (color === 'YELLOW' && (etd.abbreviation === 'ANTC' || etd.abbreviation === 'PITT')) ests.push({ type: 'xfer', min, late });
-          } else {
-            if (color === 'RED') ests.push({ type: 'direct', min, late });
-            else if (color === 'ORANGE' && etd.abbreviation === 'BERY') ests.push({ type: 'xfer', min, late });
+            if (color === 'RED' && etd.abbreviation === 'RICH') ests.push({ ...e, type: 'direct' });
+            else if (color === 'YELLOW' && (etd.abbreviation === 'ANTC' || etd.abbreviation === 'PITT')) ests.push({ ...e, type: 'xfer' });
+          } else if (est.direction ? /^s/i.test(est.direction) : etd.abbreviation !== 'RICH') {   // North Berkeley sees Red trains both ways
+            if (color === 'RED') ests.push({ ...e, type: 'direct' });
+            else if (color === 'ORANGE' && etd.abbreviation === 'BERY') ests.push({ ...e, type: 'xfer' });
           }
         }
       }
-      attachLive((isEvening() ? BART_PM : BART).map(r => ({ ...r, type: r.direct ? 'direct' : 'xfer' })), ests, live.bart, 9);
+      attachLive((isEvening() ? BART_PM : BART).map(r => ({ ...r, type: r.direct ? 'direct' : 'xfer' })), ests, live.bart, 9, 2);
       live.bartAt = new Date(); live.bartErr = null;
       // Trains already en route: Red-line arrival estimates at the far end, mapped onto the ride time.
       try {
@@ -1456,17 +1487,18 @@
     const showBart = document.documentElement.dataset.mode !== 'bus';
     const [w0, w1] = WIN[dir];
     const from = planning ? BUS_SET.reduce((m, r) => Math.min(m, r.dep), w0) : nowMin;
-    const listed = (r) => r.dep >= from && r.dep < w1;
-    const rows = [...BUS_SET.filter(listed), ...(showBart ? BART_SET.filter(listed) : [])].sort((a, b) => a.arr - b.arr || b.dep - a.dep);
+    const lvOf = (r) => planning ? null : r.line === 'BART' ? live.bart[r.key] : live.act[r.key];
+    const listed = (r) => r.dep < w1 && (r.dep >= from || !!lvOf(r));          // a late trip stays while it's still to come
+    const arrOf = (r) => { const late = lateBy(r, lvOf(r)); return r.arr + (late >= LATE ? late : 0); };   // the arrival you can expect
+    const rows = [...BUS_SET.filter(listed), ...(showBart ? BART_SET.filter(listed) : [])].sort((a, b) => arrOf(a) - arrOf(b) || b.dep - a.dep);
     const beaten = beatenBy(rows, pm, planning ? null : nowMin);
 
     const rowsEl = document.getElementById('rows');
     rowsEl.classList.toggle('flip', flipOnce);
     flipOnce = false;
     rowsEl.innerHTML = rows.map((tr, ri) => {
-      const d = fmt(tr.dep), a = fmt(tr.arr);
-      const lv = planning ? null : tr.line === 'BART' ? live.bart[tr.key] : live.act[tr.key];
-      const liveMark = lv ? `<span class="livemin${lv.late ? ' late' : ''}">${lv.min <= 0 ? 'Leaving now' : 'Live · ' + lv.min + ' min'}${lv.late ? ' · late' : ''}</span>` : '';
+      const d = fmt(tr.dep), a = fmt(arrOf(tr)), shifted = arrOf(tr) !== tr.arr;
+      const lv = lvOf(tr), liveMark = liveHtml(tr, lv, 'livemin');
       const metaBits = tr.dist ? [`<b>${tr.dist}</b>`] : [];
       if (tr.sub) metaBits.push(esc(tr.sub));
       const by = beaten.get(tr.key);
@@ -1479,21 +1511,21 @@
             <span class="name">${esc(tr.stop)}</span>
             <span class="meta">${metaBits.join(' · ')}</span>
           </div>
-          <div class="arrive"><span class="t">${a.t}</span><span class="ride"><b>${tr.arr - tr.dep}</b> min ride</span><span class="lbl">${esc(tr.arrLbl)}</span></div>
+          <div class="arrive"><span class="t${shifted ? ' late' : ''}"${shifted ? ` title="Scheduled ${fmt(tr.arr).t}"` : ''}>${a.t}</span><span class="ride"><b>${tr.arr - tr.dep}</b> min ride</span><span class="lbl">${esc(tr.arrLbl)}</span></div>
         </div>`;
     }).join('') || `<div class="row empty">${pm ? "No more express trips tonight. The F runs late from the Transit Center." : 'No more express trips this morning. ' + (firstBusAfter('am', now) || "Tomorrow's first bus is the 5:50 J.")}</div>`;
 
     // Map markers: the next departure per line, blinking when live
     const stopsXY = { BART: [150, 55], J: [150, 120], FS: [150, 185], G: [150, 250] };
     const nextPer = {};
-    for (const r of rows) { if (!planning && r.dep < nowMin) continue; if (!nextPer[r.line] || r.dep < nextPer[r.line].dep) nextPer[r.line] = r; }
+    for (const r of rows) { if (!planning && r.dep < nowMin && !lvOf(r)) continue; if (!nextPer[r.line] || r.dep < nextPer[r.line].dep) nextPer[r.line] = r; }
     document.getElementById('mapMarkers').innerHTML = Object.entries(stopsXY).map(([ln, [x, y]]) => {
       const r = nextPer[ln]; if (!r) return '';
       const lv = ln === 'BART' ? live.bart[r.key] : live.act[r.key];
       const label = lv ? (lv.min <= 0 ? 'now' : lv.min + ' min') : fmt(r.dep).t + (pm ? 'p' : '');
       const mx = x + (window.innerWidth <= 600 ? 158 : 228);   // phones pan the map: keep the pills in the first screen
       return `<rect x="${mx - 8}" y="${y - 12}" width="64" height="24" rx="12" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/>
-              <circle class="bus${lv ? ' live' : ''}" cx="${mx + 4}" cy="${y}" r="5"/>
+              <circle class="bus${liveKind(r, lv) === 'live' ? ' live' : ''}" cx="${mx + 4}" cy="${y}" r="5"/>
               <text class="eta" x="${mx + 14}" y="${y + 5}">${label}</text>`;
     }).join('');
 
@@ -1595,7 +1627,7 @@
       }).join('');
       const ends = `<div class="ends"><span>${esc(T[0][1])}</span><span>${esc(T[T.length - 1][1])}</span></div>`;
       const vehs = ctx.allVeh.filter(v => v.line === ln).map(v => `<span class="veh" style="left:${(v.frac * 100).toFixed(1)}%" data-label="${esc(v.label)}"></span>`).join('');
-      return `<div class="strip ${ln}"><div class="strip-head"><span class="line ${ln}">${ln}</span><span class="strip-next${lv ? ' live' : ''}">${nextTxt}</span></div><div class="track">${ticks}${vehs}</div>${ends}</div>`;
+      return `<div class="strip ${ln}"><div class="strip-head"><span class="line ${ln}">${ln}</span><span class="strip-next${liveKind(r, lv) === 'live' ? ' live' : ''}">${nextTxt}</span></div><div class="track">${ticks}${vehs}</div>${ends}</div>`;
     }).join('');
   }
 
@@ -1619,7 +1651,7 @@
         const lv = ln === 'BART' ? live.bart[r.key] : live.act[r.key];
         const min = lv ? lv.min : r.dep - ctx.nowMin;
         const [x, y] = pol(rOf(min), angles[ln] + (i ? 6 : 0));
-        blips.push(`${lv ? `<circle class="blip-halo" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7"/>` : ''}<circle class="blip ${ln}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i ? 5 : 7}"/>` +
+        blips.push(`${liveKind(r, lv) === 'live' ? `<circle class="blip-halo" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7"/>` : ''}<circle class="blip ${ln}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i ? 5 : 7}"/>` +
           (i === 0 ? `<text class="blip-lbl" x="${(x + 11).toFixed(1)}" y="${(y + 5).toFixed(1)}">${lv ? (min <= 0 ? 'now' : min + ' min') : fmt(r.dep).t}</text><text class="blip-sub" x="${(x + 11).toFixed(1)}" y="${(y + 17).toFixed(1)}">${esc(ln === 'BART' ? (r.direct ? 'direct' : 'transfer') : r.stop.replace(' · Bay', ' Bay'))}</text>` : ''));
       });
     }
@@ -1665,7 +1697,7 @@
       const y1 = Math.max(top, y(arr)), y2 = Math.min(bottom, y(dep));
       if (y2 - y1 < 4) continue;
       const d = fmt(dep), a = fmt(arr);
-      out += `<rect class="band ${r.line}${bartCls}${lv ? ' live' : ''}" x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${(y2 - y1).toFixed(1)}"/>`;
+      out += `<rect class="band ${r.line}${bartCls}${liveKind(r, lv) === 'live' ? ' live' : ''}" x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${(y2 - y1).toFixed(1)}"/>`;
       if (y2 - y1 > 30 && w > 44) out += `<text class="band-lbl${onY}" x="${(x + 6).toFixed(1)}" y="${(y2 - 8).toFixed(1)}">${lv ? (lv.min <= 0 ? 'now' : lv.min + ' min') : d.t}</text>`;
       if (y2 - y1 > 48 && w > 90) out += `<text class="band-sub${onY}" x="${(x + 6).toFixed(1)}" y="${(y2 - 24).toFixed(1)}">${esc(r.line === 'BART' ? (r.direct ? 'direct' : 'transfer') : (ctx.pm ? r.stop.replace('Salesforce TC', 'TC') : r.stop))}</text>`;
       if (y2 - y1 > 64 && w > 60) out += `<text class="band-arr${onY}" x="${(x + 6).toFixed(1)}" y="${(y1 + 14).toFixed(1)}">arr ${a.t}</text>`;
@@ -1838,9 +1870,7 @@
     const lv = !todays ? null : bart ? live.bart[row.key] : live.act[row.key];
     const ride = row.arr - row.dep, nowMin = nowMinutes();
     const buses = bart || !todays ? [] : (live.vehicles.actAll || []).filter(v => v.line === line);
-    // Trip ids tie a bus to this run; the vehicle id alone could be a bus still finishing an earlier run
-    const isMine = (v) => !!lv && (((lv.trip && v.trip) || (lv.tripid && v.tripid))
-      ? (sameId(v.trip, lv.trip) || sameId(v.tripid, lv.tripid)) : sameId(v.vid, lv.vid));
+    const isMine = (v) => !!lv && onThisRun(v, lv);
     const mine = buses.find(isMine);
     let stops = null, source = 'schedule';
     if (!bart) { const pat = bestPattern(line, dir, mine && mine.pid); if (pat) { stops = patternStops(pat, line, dir); source = 'live'; } }
@@ -1875,10 +1905,10 @@
       if (live.actErr === 'no-token') feed = { kind: 'off' };
       else if (live.actErr === 'checking') feed = { kind: 'wait', text: 'Connecting to AC Transit…' };
       else if (!feedOn) feed = { kind: 'err', key: true, text: 'AC Transit\'s live feed didn\'t answer (' + live.actErr + '). Trying again every 20 s.' };
-      else if (live.vehErr) feed = { kind: 'err', text: 'Arrival times are live, but bus positions didn\'t load (' + live.vehErr + ').' };
+      else if (live.vehErr) feed = { kind: 'err', text: 'AC Transit\'s expected times came through, but bus positions didn\'t (' + live.vehErr + ').' };
       else if (mine) feed = { kind: 'on', at: mine.at || live.vehAt, text: 'Live · bus ' + mine.vid };
-      else if (lv) feed = { kind: 'wait', text: 'Live. Your bus isn\'t reporting a position on this run yet; it appears on the line once it does.' };
-      else feed = { kind: 'wait', text: 'Live. AC Transit has no prediction for this trip yet; it shows up closer to departure.' };
+      else if (lv) feed = { kind: 'wait', text: 'Not live yet. AC Transit expects this bus at ' + fmt(nowMin + lv.min).t + ', but it hasn\'t started this run. It appears on the line once it does.' };
+      else feed = { kind: 'wait', text: 'Not live yet. AC Transit has no prediction for this trip; one shows up closer to departure.' };
     }
     return { row, pm, line, bart, lv, ride, stops, source, vehicles, feed };
   }
@@ -1901,21 +1931,21 @@
   }
   function tripHtml(m) {
     const { row, line, bart, lv, ride, stops } = m;
-    const d = fmt(row.dep), a = fmt(row.arr);
+    const late = lateBy(row, lv), shifted = late >= LATE, d = fmt(row.dep), a = fmt(row.arr + (shifted ? late : 0));
     const bi = stops.findIndex(s => s.board), di = stops.findIndex(s => s.dest);
     const from = row.stop, to = row.arrLbl;
     const sub = bart ? row.sub : (m.pm ? 'Evening · from the Transit Center' : 'Morning · to the Transit Center');
-    const depLive = lv ? `<span class="live${lv.late ? ' late' : ''}">${lv.min <= 0 ? 'Leaving now' : 'Live · ' + lv.min + ' min'}${lv.late ? ' · late' : ''}</span>`
+    const depLive = lv ? liveHtml(row, lv, 'live')
                        : `<span class="sched">${(bart ? live.bartAt : live.actAt) ? 'Scheduled' : 'Schedule only'}</span>`;
     const head = `
       <div class="trip-head"><span class="line ${line}">${line}</span>
         <div class="trip-title"><div class="trip-route">${esc(from)} <span class="arrow">→</span> ${esc(to)}</div><div class="trip-sub">${esc(sub)} · ${ride} min ride · ${ride + (row.walk != null ? row.walk : WALK.home[line]) + WALK.desk[line]} min ${m.pm ? 'desk to door' : 'door to desk'}</div></div></div>
       <div class="trip-times">
         <div><span class="k">Departs</span><span class="v">${row.approx && !m.pm ? '<span class="approx">~</span>' : ''}${d.t}<small>${d.ampm}</small></span>${depLive}</div>
-        <div><span class="k">Arrives</span><span class="v">${row.approx && m.pm ? '<span class="approx">~</span>' : ''}${a.t}<small>${a.ampm}</small></span><span class="sched">${esc(row.arrLbl)}</span></div>
+        <div><span class="k">Arrives</span><span class="v${shifted ? ' late' : ''}">${row.approx && m.pm ? '<span class="approx">~</span>' : ''}${a.t}<small>${a.ampm}</small></span><span class="sched">${shifted ? 'Scheduled ' + fmt(row.arr).t + ' · ' : ''}${esc(row.arrLbl)}</span></div>
       </div>`;
     const list = stops.map((s, i) => {
-      const cls = ['st', s.board ? 'board' : '', s.dest ? 'dest' : '', (bi >= 0 && i < bi) || (di >= 0 && i > di) ? 'off' : '', i === 0 ? 'first' : '', i === stops.length - 1 ? 'last' : ''].filter(Boolean).join(' ');
+      const cls = ['st', s.board ? 'boarding' : '', s.dest ? 'dest' : '', (bi >= 0 && i < bi) || (di >= 0 && i > di) ? 'off' : '', i === 0 ? 'first' : '', i === stops.length - 1 ? 'last' : ''].filter(Boolean).join(' ');
       const tag = s.board ? '<b class="tag">board</b>' : s.dest ? '<b class="tag">get off</b>' : (s.xfer && row.direct === false ? `<b class="tag xfer">${esc(s.xfer)}</b>` : '');
       const tm = s.t != null ? `<span class="tm">${s.est ? '<i>~</i>' : ''}${fmt(s.t).t}</span>` : '<span class="tm"></span>';
       const gap = s.bridge && i < stops.length - 1 ? `<li class="gap"><span></span><span class="nm">${bart ? 'Transbay Tube' : 'Bay Bridge'}</span><span></span></li>` : '';
