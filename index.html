@@ -565,6 +565,7 @@
   .trip-times .live.late { color: var(--amber); }
   .trip-times .live + .live { margin-top: 2px; }
   .trip-times .live.exp { color: var(--muted); }
+  .trip-times .live + .sched { margin-top: 2px; }
   .trip-times .sched { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; }
   .rt { position: relative; list-style: none; margin: 12px 0 0; padding: 34px 0 6px; --rail: var(--ink); }
   .rt.J { --rail: var(--line-j); } .rt.FS { --rail: var(--line-fs); } .rt.G { --rail: var(--line-g); } .rt.BART { --rail: var(--line-bart); }
@@ -810,7 +811,8 @@
   </div>
 
     <h2 class="sub-h">Live predictions</h2>
-    <p><b>Live</b> means the vehicle is on its way: a train BART is tracking, or a bus that has started your run. Before a bus starts its run, AC Transit's estimate shows as <b>Due in</b>, and the trip sheet says it isn't live yet. A trip running 3 or more minutes late shows how late, with the arrival it now expects.</p>
+    <p><b>Live</b> means the vehicle is on its way: a train BART is tracking, or a bus that has started your run. Before a bus starts its run, AC Transit's estimate shows as <b>Due in</b>, and the trip sheet says it isn't live yet. A trip running 3 or more minutes late shows how late.</p>
+    <p>Arrival times follow the live data too. For a bus, the board uses AC Transit's own prediction for the stop you get off at whenever AC Transit sends one. Otherwise, and for BART, it takes the timetable's arrival and moves it back by however late the bus or train is running. An arrival 3 or more minutes behind the timetable shows in amber. Ride times and the faded trips use these arrivals too.</p>
     <p>BART real-time departures come from BART's public API. Live bus times and positions need a free personal AC Transit key: <a href="https://api.actransit.org/transit/Account/Register">register at api.actransit.org</a>, then paste the key here or in any bus trip's sheet. It stays in this browser only.</p>
     <div class="field">
       <input type="text" id="actToken" placeholder="AC Transit API key" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="AC Transit API key">
@@ -961,9 +963,15 @@
 
   const BART_KEY = 'MW9S-E7SL-26DU-VV8V';
   const bartUrl = () => 'https://api.bart.gov/api/etd.aspx?cmd=etd&orig=' + (isEvening() ? 'MONT' : 'NBRK') + '&key=' + BART_KEY + '&json=y';
+  // Your last stop on a bus trip, where AC Transit's prediction says when you'd get there
+  const destStop = (row, dir) => (row.gstops && row.gstops[row.di] && row.gstops[row.di][0]) || TC_STOP[row.line][dir];
+  // One request for both ends: your boarding stops, then the stops you get off at
   const predPath = () => {
-    const ids = [...new Set((isEvening() ? BUS_PM : BUS).map(r => r.stpid).filter(Boolean))].slice(0, 10);
-    return 'prediction?stpid=' + (ids.join(',') || (isEvening() ? '50035,50010,50012' : '55998,55722,59600')) + '&rt=J,FS,G&top=20&tmres=m';
+    const dir = isEvening() ? 'pm' : 'am', rows = dir === 'pm' ? BUS_PM : BUS;
+    const board = [...new Set(rows.map(r => r.stpid).filter(Boolean))];
+    const ends = rows.map(r => destStop(r, dir)).filter(Boolean);
+    const ids = [...new Set([...(board.length ? board : (dir === 'pm' ? ['50035', '50010', '50012'] : ['55998', '55722', '59600'])), ...ends])];
+    return 'prediction?stpid=' + ids.slice(0, 10).join(',') + '&rt=J,FS,G&top=40&tmres=s';
   };
   const isEvening = () => document.documentElement.dataset.dir === 'pm';
   const HOME = { lat: 37.87, lon: -122.28 };  // rounded: only used for sunrise math
@@ -1097,6 +1105,7 @@
   };
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const nowMinutes = () => { const n = new Date(); return n.getHours()*60 + n.getMinutes(); };
+  const nowExact = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes() + n.getSeconds() / 60; };
   const chars = (t, rowIndex) => t.split('').map((c, i) => `<span class="ch${c === ':' ? ' colon' : ''}" style="--i:${i};--r:${rowIndex}">${c}</span>`).join('');
 
   const live = { bart: {}, act: {}, bartAt: null, actAt: null, bartErr: null, actErr: null, vehAt: null, vehErr: null, lastRefresh: 0, vehicles: { bart: [], act: [], actAll: [] } };
@@ -1156,16 +1165,23 @@
     const m = /^(\d{4})(\d{2})(\d{2}) (\d{2}):(\d{2})(?::(\d{2}))?/.exec(s || '');
     return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) : null;
   }
+  // A stamp as minutes past today's midnight, seconds included
+  const stampMinutes = (s) => { const d = parseStamp(s); if (!d) return null; const m = new Date(); m.setHours(0, 0, 0, 0); return (d - m) / 60000; };
   const isTrue = (x) => x === true || x === 'true';
   const sameId = (x, y) => x != null && y != null && x !== '' && String(x) === String(y);
 
   // ---------- Live feeds ----------
+  // A live estimate holds the time the vehicle is due at your stop (`at`, minutes past midnight, to the second where the
+  // feed has seconds). Its countdown (`min`) is worked out from that whenever it's read, so it keeps ticking between updates.
+  function liveEst(at, info) {
+    const lv = { at, get min() { return Math.max(0, Math.round(this.at - nowExact())); } };
+    for (const k in info) if (k !== 'at' && k !== 'min') lv[k] = info[k];
+    return lv;
+  }
   function attachLive(rows, estimates, store, tolerance, maxEarly) {
-    const now = nowMinutes();
     for (const k in store) delete store[k];
     for (const e of estimates) {
-      const predicted = now + e.min;
-      const target = e.sched != null ? e.sched : predicted;      // the trip's scheduled time when the feed gives it: match on that
+      const target = e.sched != null ? e.sched : e.at;          // the trip's scheduled time when the feed gives it: match on that
       let best = null, bestD = (e.sched != null ? 6 : tolerance) + 1;
       for (const r of rows) {
         if (e.type && r.type !== e.type) continue;
@@ -1173,7 +1189,7 @@
         const d = Math.abs(r.dep - target);
         if (d < bestD && !(store[r.key])) { best = r; bestD = d; }
       }
-      if (best) store[best.key] = { min: e.min, late: e.late || predicted - (e.sched != null ? e.sched : best.dep) >= LATE, vid: e.vid, trip: e.trip, tripid: e.tripid };
+      if (best) store[best.key] = liveEst(e.at, { late: e.late || e.at - (e.sched != null ? e.sched : best.dep) >= LATE, vid: e.vid, trip: e.trip, tripid: e.tripid });
     }
   }
   // A bus is tied to a run by AC Transit's trip id; the vehicle id alone could be a bus still finishing an earlier run
@@ -1186,7 +1202,12 @@
     return (live.vehicles.actAll || []).some(v => v.line === row.line && onThisRun(v, lv)) ? 'live' : 'expected';
   }
   const LATE = 3;                                       // minutes behind schedule that count as late
-  const lateBy = (row, lv) => lv ? Math.max(0, nowMinutes() + lv.min - row.dep) : 0;
+  const lateBy = (row, lv) => lv ? Math.max(0, Math.round(lv.at - row.dep)) : 0;
+  // When you'd get there, in whole minutes: AC Transit's own prediction for your last stop once it has one, otherwise
+  // the timetable's arrival moved back by however late the bus or train is due at your stop
+  const arrivalOf = (row, lv) => !lv ? row.arr : lv.arrAt != null ? Math.round(lv.arrAt) : row.arr + lateBy(row, lv);
+  // Minutes on board: between AC Transit's two predictions when it has both, otherwise the timetable's ride
+  const rideOf = (row, lv) => lv && lv.arrAt != null ? Math.max(1, Math.round(lv.arrAt - lv.at)) : row.arr - row.dep;
   // The label under a departure: 'Live · 11 min' while we can see the vehicle, 'Due in 21 min' before a bus starts its
   // run, and how late it's running on a line of its own, so it fits the narrow phone column
   function liveHtml(row, lv, cls) {
@@ -1202,7 +1223,7 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       const st = (data.root.station || [])[0] || {};
-      const ests = [], nowM = nowMinutes();
+      const ests = [], t0 = nowExact();
       for (const etd of (st.etd || [])) {
         for (const est of (etd.estimate || [])) {
           const color = (est.color || '').toUpperCase();
@@ -1210,7 +1231,7 @@
           if (Number.isNaN(min)) continue;
           // BART gives each train's delay in seconds, so its scheduled time is now + minutes - delay: match on that
           const delay = Math.round((Number(est.delay) || 0) / 60);
-          const e = { min, late: delay >= LATE, sched: delay > 0 ? nowM + min - delay : null };
+          const e = { at: t0 + min, late: delay >= LATE, sched: delay > 0 ? Math.round(t0 + min) - delay : null };
           if (isEvening()) {
             if (color === 'RED' && etd.abbreviation === 'RICH') ests.push({ ...e, type: 'direct' });
             else if (color === 'YELLOW' && (etd.abbreviation === 'ANTC' || etd.abbreviation === 'PITT')) ests.push({ ...e, type: 'xfer' });
@@ -1257,20 +1278,32 @@
       if (!resp) throw new Error('unexpected reply');
       if (!resp.prd && (resp.error || []).some(e => /key|token|auth/i.test(e.msg || ''))) throw new Error('key rejected');
       const prds = resp.prd || [];
-      const now = new Date();
-      const ests = [];
+      const dir = isEvening() ? 'pm' : 'am', rows = dir === 'pm' ? BUS_PM : BUS, t0 = nowExact();
+      const boardIds = new Set(rows.map(r => String(r.stpid))), endIds = new Set(rows.map(r => String(destStop(r, dir))));
+      const ests = [], ends = [];
       for (const p of prds) {                          // the stop ids are one-directional, so every prediction here is our way
-        let min = parseInt(p.prdctdn, 10);
-        if (Number.isNaN(min)) {
-          if (/due/i.test(p.prdctdn || '')) min = 0;
-          else { const at = parseStamp(p.prdtm); if (at) min = Math.max(0, Math.round((at - now) / 60000)); }
+        let at = stampMinutes(p.prdtm);                // the predicted time itself, to the second
+        if (at == null) {
+          const min = /due/i.test(p.prdctdn || '') ? 0 : parseInt(p.prdctdn, 10);
+          if (Number.isNaN(min)) continue;
+          at = t0 + min;
         }
-        if (!Number.isFinite(min)) continue;
-        const sd = parseStamp(p.schdtm);
-        ests.push({ type: p.rt + '@' + p.stpid, min, late: isTrue(p.dly), vid: p.vid, trip: p.tatripid, tripid: p.tripid,
-                    sched: sd ? sd.getHours() * 60 + sd.getMinutes() : null });
+        const sd = parseStamp(p.schdtm), stop = String(p.stpid);
+        const e = { type: p.rt + '@' + stop, at, late: isTrue(p.dly), vid: p.vid, trip: p.tatripid, tripid: p.tripid,
+                    sched: sd ? sd.getHours() * 60 + sd.getMinutes() : null };
+        if (boardIds.has(stop)) ests.push(e);
+        if (endIds.has(stop)) ends.push(e);
       }
-      attachLive((isEvening() ? BUS_PM : BUS).map(r => ({ ...r, type: r.line + '@' + r.stpid })), ests, live.act, 15);
+      attachLive(rows.map(r => ({ ...r, type: r.line + '@' + r.stpid })), ests, live.act, 15);
+      // AC Transit's prediction for each trip at your last stop: the same run (by trip id, or the same bus when there's
+      // no trip id), arriving a believable ride after it reaches your stop
+      for (const r of rows) {
+        const lv = live.act[r.key]; if (!lv) continue;
+        const stop = r.line + '@' + destStop(r, dir), ride = r.arr - r.dep;
+        const hit = ends.filter(e => e.type === stop && onThisRun(e, lv) && e.at - lv.at > ride * 0.4 && e.at - lv.at < ride * 2 + 30)
+          .sort((a, b) => a.at - b.at)[0];
+        if (hit) lv.arrAt = hit.at;
+      }
       live.actAt = new Date(); live.actErr = null;
     } catch (err) {
       live.actErr = (err && err.message) || 'blocked'; live.actAt = null; live.vehAt = null;
@@ -1434,7 +1467,7 @@
   function beatenBy(rows, pm, nowMin) {
     const span = rows.map(r => {
       const lv = nowMin == null ? null : r.line === 'BART' ? live.bart[r.key] : live.act[r.key];
-      const dep = lv ? nowMin + lv.min : r.dep, arr = dep + r.arr - r.dep;
+      const dep = lv ? lv.at : r.dep, arr = arrivalOf(r, lv);
       const home = r.walk != null ? r.walk : WALK.home[r.line];
       return pm ? [dep - WALK.desk[r.line], arr + home] : [dep - home, arr + WALK.desk[r.line]];
     });
@@ -1489,7 +1522,7 @@
     const from = planning ? BUS_SET.reduce((m, r) => Math.min(m, r.dep), w0) : nowMin;
     const lvOf = (r) => planning ? null : r.line === 'BART' ? live.bart[r.key] : live.act[r.key];
     const listed = (r) => r.dep < w1 && (r.dep >= from || !!lvOf(r));          // a late trip stays while it's still to come
-    const arrOf = (r) => { const late = lateBy(r, lvOf(r)); return r.arr + (late >= LATE ? late : 0); };   // the arrival you can expect
+    const arrOf = (r) => arrivalOf(r, lvOf(r));         // the arrival the live estimates expect, or the timetable's
     const rows = [...BUS_SET.filter(listed), ...(showBart ? BART_SET.filter(listed) : [])].sort((a, b) => arrOf(a) - arrOf(b) || b.dep - a.dep);
     const beaten = beatenBy(rows, pm, planning ? null : nowMin);
 
@@ -1497,8 +1530,8 @@
     rowsEl.classList.toggle('flip', flipOnce);
     flipOnce = false;
     rowsEl.innerHTML = rows.map((tr, ri) => {
-      const d = fmt(tr.dep), a = fmt(arrOf(tr)), shifted = arrOf(tr) !== tr.arr;
       const lv = lvOf(tr), liveMark = liveHtml(tr, lv, 'livemin');
+      const arrM = arrOf(tr), d = fmt(tr.dep), a = fmt(arrM), behind = arrM - tr.arr >= LATE;
       const metaBits = tr.dist ? [`<b>${tr.dist}</b>`] : [];
       if (tr.sub) metaBits.push(esc(tr.sub));
       const by = beaten.get(tr.key);
@@ -1511,7 +1544,7 @@
             <span class="name">${esc(tr.stop)}</span>
             <span class="meta">${metaBits.join(' · ')}</span>
           </div>
-          <div class="arrive"><span class="t${shifted ? ' late' : ''}"${shifted ? ` title="Scheduled ${fmt(tr.arr).t}"` : ''}>${a.t}</span><span class="ride"><b>${tr.arr - tr.dep}</b> min ride</span><span class="lbl">${esc(tr.arrLbl)}</span></div>
+          <div class="arrive"><span class="t${behind ? ' late' : ''}"${arrM !== tr.arr ? ` title="Scheduled ${fmt(tr.arr).t}"` : ''}>${a.t}</span><span class="ride"><b>${rideOf(tr, lv)}</b> min ride</span><span class="lbl">${esc(tr.arrLbl)}</span></div>
         </div>`;
     }).join('') || `<div class="row empty">${pm ? "No more express trips tonight. The F runs late from the Transit Center." : 'No more express trips this morning. ' + (firstBusAfter('am', now) || "Tomorrow's first bus is the 5:50 J.")}</div>`;
 
@@ -1673,7 +1706,7 @@
       out += `<line class="grid" x1="${axisX}" y1="${yy.toFixed(1)}" x2="${W - 12}" y2="${yy.toFixed(1)}"/><text class="grid-lbl" x="${axisX - 8}" y="${(yy + 4).toFixed(1)}" text-anchor="end">${f.t}</text>`;
     }
     // Pack each column into lanes so overlapping trips sit side by side
-    const visible = all.map(r => { const lv = ln2lv(r); const dep = lv ? ctx.nowMin + lv.min : r.dep; return { r, lv, dep, arr: dep + (r.arr - r.dep) }; })
+    const visible = all.map(r => { const lv = ln2lv(r); const dep = lv ? Math.round(lv.at) : r.dep; return { r, lv, dep, arr: arrivalOf(r, lv) }; })
       .filter(t => t.dep >= start - 2 && t.dep <= start + win).sort((a, b) => a.dep - b.dep);
     const lanes = {};
     for (const t of visible) {
@@ -1853,7 +1886,6 @@
                bridge: !!(nx && lat != null && nx[1] != null && kmBetween([lat, lon], [nx[1], nx[2]]) > 4) };
     });
   }
-  const nowExact = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes() + n.getSeconds() / 60; };
   // Where the bus should be by the timetable: interpolate between the stops that carry times
   function schedF(stops, t) {
     const pts = stops.filter(s => s.t != null && Number.isFinite(s.f)).map(s => [s.t, s.f]).sort((x, y) => x[0] - y[0]);
@@ -1868,7 +1900,7 @@
     const dir = pm ? 'pm' : 'am', line = row.line, bart = line === 'BART';
     const todays = isTodays(row);
     const lv = !todays ? null : bart ? live.bart[row.key] : live.act[row.key];
-    const ride = row.arr - row.dep, nowMin = nowMinutes();
+    const ride = rideOf(row, lv), nowMin = nowMinutes();
     const buses = bart || !todays ? [] : (live.vehicles.actAll || []).filter(v => v.line === line);
     const isMine = (v) => !!lv && onThisRun(v, lv);
     const mine = buses.find(isMine);
@@ -1907,7 +1939,7 @@
       else if (!feedOn) feed = { kind: 'err', key: true, text: 'AC Transit\'s live feed didn\'t answer (' + live.actErr + '). Trying again every 20 s.' };
       else if (live.vehErr) feed = { kind: 'err', text: 'AC Transit\'s expected times came through, but bus positions didn\'t (' + live.vehErr + ').' };
       else if (mine) feed = { kind: 'on', at: mine.at || live.vehAt, text: 'Live · bus ' + mine.vid };
-      else if (lv) feed = { kind: 'wait', text: 'Not live yet. AC Transit expects this bus at ' + fmt(nowMin + lv.min).t + ', but it hasn\'t started this run. It appears on the line once it does.' };
+      else if (lv) feed = { kind: 'wait', text: 'Not live yet. AC Transit expects this bus at ' + fmt(Math.round(lv.at)).t + ', but it hasn\'t started this run. It appears on the line once it does.' };
       else feed = { kind: 'wait', text: 'Not live yet. AC Transit has no prediction for this trip; one shows up closer to departure.' };
     }
     return { row, pm, line, bart, lv, ride, stops, source, vehicles, feed };
@@ -1931,7 +1963,7 @@
   }
   function tripHtml(m) {
     const { row, line, bart, lv, ride, stops } = m;
-    const late = lateBy(row, lv), shifted = late >= LATE, d = fmt(row.dep), a = fmt(row.arr + (shifted ? late : 0));
+    const arrM = arrivalOf(row, lv), behind = arrM - row.arr >= LATE, d = fmt(row.dep), a = fmt(arrM);
     const bi = stops.findIndex(s => s.board), di = stops.findIndex(s => s.dest);
     const from = row.stop, to = row.arrLbl;
     const sub = bart ? row.sub : (m.pm ? 'Evening · from the Transit Center' : 'Morning · to the Transit Center');
@@ -1942,7 +1974,7 @@
         <div class="trip-title"><div class="trip-route">${esc(from)} <span class="arrow">→</span> ${esc(to)}</div><div class="trip-sub">${esc(sub)} · ${ride} min ride · ${ride + (row.walk != null ? row.walk : WALK.home[line]) + WALK.desk[line]} min ${m.pm ? 'desk to door' : 'door to desk'}</div></div></div>
       <div class="trip-times">
         <div><span class="k">Departs</span><span class="v">${row.approx && !m.pm ? '<span class="approx">~</span>' : ''}${d.t}<small>${d.ampm}</small></span>${depLive}</div>
-        <div><span class="k">Arrives</span><span class="v${shifted ? ' late' : ''}">${row.approx && m.pm ? '<span class="approx">~</span>' : ''}${a.t}<small>${a.ampm}</small></span><span class="sched">${shifted ? 'Scheduled ' + fmt(row.arr).t + ' · ' : ''}${esc(row.arrLbl)}</span></div>
+        <div><span class="k">Arrives</span><span class="v${behind ? ' late' : ''}">${row.approx && m.pm && arrM === row.arr ? '<span class="approx">~</span>' : ''}${a.t}<small>${a.ampm}</small></span>${lv && lv.arrAt != null ? `<span class="live${liveKind(row, lv) === 'expected' ? ' exp' : ''}">AC Transit's estimate</span>` : ''}<span class="sched">${arrM !== row.arr ? 'Scheduled ' + fmt(row.arr).t + ' · ' : ''}${esc(row.arrLbl)}</span></div>
       </div>`;
     const list = stops.map((s, i) => {
       const cls = ['st', s.board ? 'boarding' : '', s.dest ? 'dest' : '', (bi >= 0 && i < bi) || (di >= 0 && i > di) ? 'off' : '', i === 0 ? 'first' : '', i === stops.length - 1 ? 'last' : ''].filter(Boolean).join(' ');
